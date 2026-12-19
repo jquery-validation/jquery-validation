@@ -631,8 +631,9 @@ QUnit.test( "comparison methods treat numeric syntax and leading zeros numerical
 		select, i, j;
 
 	// These strings are accepted by Number(), so the comparison must be numeric
-	// rather than lexicographic. A decimal-only implementation would fall back
-	// to string comparison here and flip every assertion below.
+	// rather than lexicographic. A decimal-integer-only implementation would fall
+	// back to string comparison for "1e3", "0x10", "0b101" and " 12 ", flipping
+	// 16 of the 26 assertions below; "+5" and "01234" stay numeric either way.
 	for ( i = 0; i < cases.length; i++ ) {
 		e[ 0 ].value = cases[ i ].target;
 		for ( j = 0; j < methods.length; j++ ) {
