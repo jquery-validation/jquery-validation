@@ -555,6 +555,112 @@ QUnit.test( "comparison methods keep string comparison for non-numeric values", 
 	e[ 0 ].value = original;
 } );
 
+QUnit.test( "comparison methods treat numeric syntax and leading zeros numerically", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		e = $( "#value2" ),
+		original = e[ 0 ].value,
+		cases = [
+			{
+				value: "1e3",
+				target: "9",
+				message: "exponent notation",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: "0x10",
+				target: "9",
+				message: "hexadecimal notation",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: "0b101",
+				target: "4",
+				message: "binary notation",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: "+5",
+				target: "4",
+				message: "leading plus sign",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: " 12 ",
+				target: "9",
+				message: "surrounding whitespace",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: "01234",
+				target: "1234",
+				message: "leading zeros",
+				expected: {
+					lessThan: false,
+					lessThanEqual: true,
+					greaterThan: false,
+					greaterThanEqual: true
+				}
+			}
+		],
+		methods = [ "lessThan", "lessThanEqual", "greaterThan", "greaterThanEqual" ],
+		select, i, j;
+
+	// These strings are accepted by Number(), so the comparison must be numeric
+	// rather than lexicographic. A decimal-only implementation would fall back
+	// to string comparison here and flip every assertion below.
+	for ( i = 0; i < cases.length; i++ ) {
+		e[ 0 ].value = cases[ i ].target;
+		for ( j = 0; j < methods.length; j++ ) {
+			assert.strictEqual(
+				$.validator.methods[ methods[ j ] ].call( v, cases[ i ].value, e[ 0 ], "#value2" ),
+				cases[ i ].expected[ methods[ j ] ],
+				methods[ j ] + " compares " + cases[ i ].message + " numerically"
+			);
+		}
+	}
+
+	// A multiple select with a single selected option makes target.val() return
+	// an array; String( [ "10" ] ) is "10", so it is also compared numerically.
+	select = $( "<select multiple='multiple' id='numeric-comparison-target'>" +
+		"<option value='10' selected='selected'>10</option></select>" ).appendTo( "#form" );
+	assert.ok(
+		$.validator.methods.lessThan.call( v, "9", e[ 0 ], "#numeric-comparison-target" ),
+		"lessThan compares a single-element numeric array numerically"
+	);
+	assert.ok(
+		!$.validator.methods.greaterThan.call( v, "9", e[ 0 ], "#numeric-comparison-target" ),
+		"greaterThan compares a single-element numeric array numerically"
+	);
+	select.remove();
+
+	e[ 0 ].value = original;
+} );
+
 QUnit.test( "equalTo", function( assert ) {
 	var v = jQuery( "#form" ).validate(),
 		method = $.validator.methods.equalTo,
