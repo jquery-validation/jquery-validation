@@ -433,6 +433,128 @@ QUnit.test( "lessThanEqual", function( assert ) {
 	assert.ok( !method.call( v, "11", e[ 0 ], "#value2" ), "Invalid integer" );
 } );
 
+QUnit.test( "lessThan with negative numbers", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		method = $.validator.methods.lessThan,
+		e = $( "#value2" ),
+		original = e[ 0 ].value;
+
+	// The target is "#value2", which is compared against its current value
+	e[ 0 ].value = "-1";
+	assert.ok( method.call( v, "-2", e[ 0 ], "#value2" ), "-2 is less than -1" );
+	assert.ok( !method.call( v, "-1", e[ 0 ], "#value2" ), "-1 is not less than -1" );
+	assert.ok( !method.call( v, "0", e[ 0 ], "#value2" ), "0 is not less than -1" );
+	e[ 0 ].value = original;
+} );
+
+QUnit.test( "lessThanEqual with negative numbers", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		method = $.validator.methods.lessThanEqual,
+		e = $( "#value2" ),
+		original = e[ 0 ].value;
+
+	e[ 0 ].value = "-1";
+	assert.ok( method.call( v, "-2", e[ 0 ], "#value2" ), "-2 is less than or equal to -1" );
+	assert.ok( method.call( v, "-1", e[ 0 ], "#value2" ), "-1 is less than or equal to -1" );
+	assert.ok( !method.call( v, "0", e[ 0 ], "#value2" ), "0 is not less than or equal to -1" );
+	e[ 0 ].value = original;
+} );
+
+QUnit.test( "greaterThanEqual with negative numbers", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		method = $.validator.methods.greaterThanEqual,
+		e = $( "#value2" ),
+		original = e[ 0 ].value;
+
+	e[ 0 ].value = "-1";
+	assert.ok( !method.call( v, "-2", e[ 0 ], "#value2" ), "-2 is not greater than or equal to -1" );
+	assert.ok( method.call( v, "-1", e[ 0 ], "#value2" ), "-1 is greater than or equal to -1" );
+	assert.ok( method.call( v, "0", e[ 0 ], "#value2" ), "0 is greater than or equal to -1" );
+	e[ 0 ].value = original;
+} );
+
+QUnit.test( "greaterThan with negative numbers", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		method = $.validator.methods.greaterThan,
+		e = $( "#value2" ),
+		original = e[ 0 ].value;
+
+	e[ 0 ].value = "-1";
+	assert.ok( !method.call( v, "-2", e[ 0 ], "#value2" ), "-2 is not greater than -1" );
+	assert.ok( !method.call( v, "-1", e[ 0 ], "#value2" ), "-1 is not greater than -1" );
+	assert.ok( method.call( v, "0", e[ 0 ], "#value2" ), "0 is greater than -1" );
+	e[ 0 ].value = original;
+} );
+
+QUnit.test( "comparison methods keep string comparison for non-numeric values", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		e = $( "#value2" ),
+		original = e[ 0 ].value,
+		cases = [
+			{
+				value: "",
+				target: "-1",
+				message: "empty value",
+				expected: {
+					lessThan: true,
+					lessThanEqual: true,
+					greaterThan: false,
+					greaterThanEqual: false
+				}
+			},
+			{
+				value: "-1",
+				target: "",
+				message: "empty target",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: "12abc",
+				target: "9",
+				message: "non-numeric value",
+				expected: {
+					lessThan: true,
+					lessThanEqual: true,
+					greaterThan: false,
+					greaterThanEqual: false
+				}
+			},
+			{
+				value: "2024-01-02",
+				target: "2024-01-10",
+				message: "date string",
+				expected: {
+					lessThan: true,
+					lessThanEqual: true,
+					greaterThan: false,
+					greaterThanEqual: false
+				}
+			}
+		],
+		methods = [ "lessThan", "lessThanEqual", "greaterThan", "greaterThanEqual" ],
+		i, j;
+
+	// These values are not clean numbers, so the methods must fall back to the
+	// historical string comparison instead of coercing with Number().
+	for ( i = 0; i < cases.length; i++ ) {
+		e[ 0 ].value = cases[ i ].target;
+		for ( j = 0; j < methods.length; j++ ) {
+			assert.strictEqual(
+				$.validator.methods[ methods[ j ] ].call( v, cases[ i ].value, e[ 0 ], "#value2" ),
+				cases[ i ].expected[ methods[ j ] ],
+				methods[ j ] + " falls back to string comparison for " + cases[ i ].message
+			);
+		}
+	}
+
+	e[ 0 ].value = original;
+} );
+
 QUnit.test( "equalTo", function( assert ) {
 	var v = jQuery( "#form" ).validate(),
 		method = $.validator.methods.equalTo,

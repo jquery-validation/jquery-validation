@@ -7,5 +7,16 @@ $.validator.addMethod( "lessThan", function( value, element, param ) {
         } );
     }
 
-    return value < target.val();
+    var targetValue = target.val(),
+        number = String( value ).trim() === "" ? NaN : Number( value ),
+        targetNumber = String( targetValue ).trim() === "" ? NaN : Number( targetValue );
+
+    // Compare numerically so that negative numbers are ordered correctly
+    // (e.g. "-2" is less than "-1"), falling back to a string comparison
+    // for values that are not numbers.
+    if ( isNaN( number ) || isNaN( targetNumber ) ) {
+        return value < targetValue;
+    }
+
+    return number < targetNumber;
 }, "Please enter a lesser value." );
