@@ -503,6 +503,17 @@ QUnit.test( "comparison methods keep string comparison for non-numeric values", 
 				}
 			},
 			{
+				value: " ",
+				target: "-1",
+				message: "whitespace-only value",
+				expected: {
+					lessThan: true,
+					lessThanEqual: true,
+					greaterThan: false,
+					greaterThanEqual: false
+				}
+			},
+			{
 				value: "-1",
 				target: "",
 				message: "empty target",
@@ -631,9 +642,11 @@ QUnit.test( "comparison methods treat numeric syntax and leading zeros numerical
 		select, i, j;
 
 	// These strings are accepted by Number(), so the comparison must be numeric
-	// rather than lexicographic. A decimal-integer-only implementation would fall
-	// back to string comparison for "1e3", "0x10", "0b101" and " 12 ", flipping
-	// 16 of the 26 assertions below; "+5" and "01234" stay numeric either way.
+	// rather than lexicographic. A decimal-integer-only guard (/^[+-]?\d+$/)
+	// applied after trim, as the methods here do, falls back to string comparison
+	// for "1e3", "0x10" and "0b101", flipping 12 of the 24 case assertions below.
+	// Testing the same guard against the untrimmed string would also reject " 12 "
+	// and flip 16. "+5", "01234" and the array assertions stay numeric either way.
 	for ( i = 0; i < cases.length; i++ ) {
 		e[ 0 ].value = cases[ i ].target;
 		for ( j = 0; j < methods.length; j++ ) {
@@ -658,6 +671,18 @@ QUnit.test( "comparison methods treat numeric syntax and leading zeros numerical
 		"greaterThan compares a single-element numeric array numerically"
 	);
 	select.remove();
+
+	// The value side can be an array too (a multiple select or a name[] group).
+	// The base commit compared "10" < "9" as strings and reported true.
+	e[ 0 ].value = "9";
+	assert.ok(
+		!$.validator.methods.lessThan.call( v, [ "10" ], e[ 0 ], "#value2" ),
+		"lessThan compares a single-element numeric array value numerically"
+	);
+	assert.ok(
+		$.validator.methods.greaterThan.call( v, [ "10" ], e[ 0 ], "#value2" ),
+		"greaterThan compares a single-element numeric array value numerically"
+	);
 
 	e[ 0 ].value = original;
 } );
