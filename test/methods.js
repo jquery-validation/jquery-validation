@@ -433,6 +433,260 @@ QUnit.test( "lessThanEqual", function( assert ) {
 	assert.ok( !method.call( v, "11", e[ 0 ], "#value2" ), "Invalid integer" );
 } );
 
+QUnit.test( "lessThan with negative numbers", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		method = $.validator.methods.lessThan,
+		e = $( "#value2" ),
+		original = e[ 0 ].value;
+
+	// The target is "#value2", which is compared against its current value
+	e[ 0 ].value = "-1";
+	assert.ok( method.call( v, "-2", e[ 0 ], "#value2" ), "-2 is less than -1" );
+	assert.ok( !method.call( v, "-1", e[ 0 ], "#value2" ), "-1 is not less than -1" );
+	assert.ok( !method.call( v, "0", e[ 0 ], "#value2" ), "0 is not less than -1" );
+	e[ 0 ].value = original;
+} );
+
+QUnit.test( "lessThanEqual with negative numbers", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		method = $.validator.methods.lessThanEqual,
+		e = $( "#value2" ),
+		original = e[ 0 ].value;
+
+	e[ 0 ].value = "-1";
+	assert.ok( method.call( v, "-2", e[ 0 ], "#value2" ), "-2 is less than or equal to -1" );
+	assert.ok( method.call( v, "-1", e[ 0 ], "#value2" ), "-1 is less than or equal to -1" );
+	assert.ok( !method.call( v, "0", e[ 0 ], "#value2" ), "0 is not less than or equal to -1" );
+	e[ 0 ].value = original;
+} );
+
+QUnit.test( "greaterThanEqual with negative numbers", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		method = $.validator.methods.greaterThanEqual,
+		e = $( "#value2" ),
+		original = e[ 0 ].value;
+
+	e[ 0 ].value = "-1";
+	assert.ok( !method.call( v, "-2", e[ 0 ], "#value2" ), "-2 is not greater than or equal to -1" );
+	assert.ok( method.call( v, "-1", e[ 0 ], "#value2" ), "-1 is greater than or equal to -1" );
+	assert.ok( method.call( v, "0", e[ 0 ], "#value2" ), "0 is greater than or equal to -1" );
+	e[ 0 ].value = original;
+} );
+
+QUnit.test( "greaterThan with negative numbers", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		method = $.validator.methods.greaterThan,
+		e = $( "#value2" ),
+		original = e[ 0 ].value;
+
+	e[ 0 ].value = "-1";
+	assert.ok( !method.call( v, "-2", e[ 0 ], "#value2" ), "-2 is not greater than -1" );
+	assert.ok( !method.call( v, "-1", e[ 0 ], "#value2" ), "-1 is not greater than -1" );
+	assert.ok( method.call( v, "0", e[ 0 ], "#value2" ), "0 is greater than -1" );
+	e[ 0 ].value = original;
+} );
+
+QUnit.test( "comparison methods keep string comparison for non-numeric values", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		e = $( "#value2" ),
+		original = e[ 0 ].value,
+		cases = [
+			{
+				value: "",
+				target: "-1",
+				message: "empty value",
+				expected: {
+					lessThan: true,
+					lessThanEqual: true,
+					greaterThan: false,
+					greaterThanEqual: false
+				}
+			},
+			{
+				value: " ",
+				target: "-1",
+				message: "whitespace-only value",
+				expected: {
+					lessThan: true,
+					lessThanEqual: true,
+					greaterThan: false,
+					greaterThanEqual: false
+				}
+			},
+			{
+				value: "-1",
+				target: "",
+				message: "empty target",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: "12abc",
+				target: "9",
+				message: "non-numeric value",
+				expected: {
+					lessThan: true,
+					lessThanEqual: true,
+					greaterThan: false,
+					greaterThanEqual: false
+				}
+			},
+			{
+				value: "2024-01-02",
+				target: "2024-01-10",
+				message: "date string",
+				expected: {
+					lessThan: true,
+					lessThanEqual: true,
+					greaterThan: false,
+					greaterThanEqual: false
+				}
+			}
+		],
+		methods = [ "lessThan", "lessThanEqual", "greaterThan", "greaterThanEqual" ],
+		i, j;
+
+	// These values are not clean numbers, so the methods must fall back to the
+	// historical string comparison instead of coercing with Number().
+	for ( i = 0; i < cases.length; i++ ) {
+		e[ 0 ].value = cases[ i ].target;
+		for ( j = 0; j < methods.length; j++ ) {
+			assert.strictEqual(
+				$.validator.methods[ methods[ j ] ].call( v, cases[ i ].value, e[ 0 ], "#value2" ),
+				cases[ i ].expected[ methods[ j ] ],
+				methods[ j ] + " falls back to string comparison for " + cases[ i ].message
+			);
+		}
+	}
+
+	e[ 0 ].value = original;
+} );
+
+QUnit.test( "comparison methods treat numeric syntax and leading zeros numerically", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		e = $( "#value2" ),
+		original = e[ 0 ].value,
+		cases = [
+			{
+				value: "1e3",
+				target: "9",
+				message: "exponent notation",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: "0x10",
+				target: "9",
+				message: "hexadecimal notation",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: "0b101",
+				target: "4",
+				message: "binary notation",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: "+5",
+				target: "4",
+				message: "leading plus sign",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: " 12 ",
+				target: "9",
+				message: "surrounding whitespace",
+				expected: {
+					lessThan: false,
+					lessThanEqual: false,
+					greaterThan: true,
+					greaterThanEqual: true
+				}
+			},
+			{
+				value: "01234",
+				target: "1234",
+				message: "leading zeros",
+				expected: {
+					lessThan: false,
+					lessThanEqual: true,
+					greaterThan: false,
+					greaterThanEqual: true
+				}
+			}
+		],
+		methods = [ "lessThan", "lessThanEqual", "greaterThan", "greaterThanEqual" ],
+		select, i, j;
+
+	// These strings are accepted by Number(), so the comparison must be numeric
+	// rather than lexicographic. A decimal-integer-only guard (/^[+-]?\d+$/)
+	// applied after trim, as the methods here do, falls back to string comparison
+	// for "1e3", "0x10" and "0b101", flipping 12 of the 24 case assertions below.
+	// Testing the same guard against the untrimmed string would also reject " 12 "
+	// and flip 16. "+5", "01234" and the array assertions stay numeric either way.
+	for ( i = 0; i < cases.length; i++ ) {
+		e[ 0 ].value = cases[ i ].target;
+		for ( j = 0; j < methods.length; j++ ) {
+			assert.strictEqual(
+				$.validator.methods[ methods[ j ] ].call( v, cases[ i ].value, e[ 0 ], "#value2" ),
+				cases[ i ].expected[ methods[ j ] ],
+				methods[ j ] + " compares " + cases[ i ].message + " numerically"
+			);
+		}
+	}
+
+	// A multiple select with a single selected option makes target.val() return
+	// an array; String( [ "10" ] ) is "10", so it is also compared numerically.
+	select = $( "<select multiple='multiple' id='numeric-comparison-target'>" +
+		"<option value='10' selected='selected'>10</option></select>" ).appendTo( "#form" );
+	assert.ok(
+		$.validator.methods.lessThan.call( v, "9", e[ 0 ], "#numeric-comparison-target" ),
+		"lessThan compares a single-element numeric array numerically"
+	);
+	assert.ok(
+		!$.validator.methods.greaterThan.call( v, "9", e[ 0 ], "#numeric-comparison-target" ),
+		"greaterThan compares a single-element numeric array numerically"
+	);
+	select.remove();
+
+	// The value side can be an array too (a multiple select or a name[] group).
+	// The base commit compared "10" < "9" as strings and reported true.
+	e[ 0 ].value = "9";
+	assert.ok(
+		!$.validator.methods.lessThan.call( v, [ "10" ], e[ 0 ], "#value2" ),
+		"lessThan compares a single-element numeric array value numerically"
+	);
+	assert.ok(
+		$.validator.methods.greaterThan.call( v, [ "10" ], e[ 0 ], "#value2" ),
+		"greaterThan compares a single-element numeric array value numerically"
+	);
+
+	e[ 0 ].value = original;
+} );
+
 QUnit.test( "equalTo", function( assert ) {
 	var v = jQuery( "#form" ).validate(),
 		method = $.validator.methods.equalTo,
