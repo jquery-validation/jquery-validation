@@ -1811,13 +1811,21 @@ $.extend( $.validator, {
 				re = new RegExp( "\\b" + type + "\\b" ),
 				notSupported = type && !re.test( supportedTypes.join() ),
 				decimalPlaces = function( num ) {
-					var match = ( "" + num ).match( /(?:\.(\d+))?$/ );
+					var match;
+
+					// Resolve exponents where possible, "15e-1" has as many decimal places as "1.5"
+					if ( /e/i.test( num ) ) {
+						num = Number( num );
+					}
+
+					// Numbers below 1e-6 are still converted to exponential notation, like "1.5e-7"
+					match = ( "" + num ).match( /(?:\.(\d+))?(?:e-(\d+))?$/ );
 					if ( !match ) {
 						return 0;
 					}
 
-					// Number of digits right of decimal point.
-					return match[ 1 ] ? match[ 1 ].length : 0;
+					// Number of digits right of decimal point, plus the negative exponent.
+					return ( match[ 1 ] ? match[ 1 ].length : 0 ) + Number( match[ 2 ] || 0 );
 				},
 				toInt = function( num ) {
 					return Math.round( num * Math.pow( 10, decimals ) );
