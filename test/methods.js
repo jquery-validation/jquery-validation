@@ -413,6 +413,30 @@ QUnit.test( "#1760 - step modulo/remainder regression tests", function( assert )
 	}
 } );
 
+QUnit.test( "#2469 - step in exponential notation", function( assert ) {
+	var v = jQuery( "#form" ).validate(),
+		method = $.validator.methods.step,
+		e = $( "#value4" )[ 0 ];
+
+	function step( value, param ) {
+		return method.call( v, value, e, param );
+	}
+
+	// Steps below 1e-6 are converted to strings like "1e-7"
+	assert.ok( step( "1", 0.0000001 ), "Integer is a multiple of 1e-7" );
+	assert.ok( step( "1.2345678", 0.0000001 ), "7 decimal places with a step of 1e-7" );
+	assert.ok( !step( "1.23456789", 0.0000001 ), "8 decimal places with a step of 1e-7" );
+	assert.ok( step( "-0.00000045", 0.00000015 ), "Multiple of 1.5e-7" );
+	assert.ok( !step( "0.0000004", 0.00000015 ), "Not a multiple of 1.5e-7" );
+	assert.ok( step( "0.0000003", "1.5e-7" ), "Step given as a string" );
+	assert.ok( step( "2000000000000000000000", 1e21 ), "Step with a positive exponent" );
+
+	// The value of a text input can have an exponent as well
+	assert.ok( step( "3e-7", 0.0000001 ), "Value with an exponent" );
+	assert.ok( !step( "1e-8", 0.01 ), "Value with an exponent and too many decimal places" );
+	assert.ok( step( "60e-1", 1 ), "Value with an exponent that is an integer" );
+} );
+
 QUnit.test( "lessThan", function( assert ) {
 	var v = jQuery( "#form" ).validate(),
 		method = $.validator.methods.lessThan,
