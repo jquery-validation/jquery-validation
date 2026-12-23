@@ -1336,6 +1336,16 @@ QUnit.test( "iban", function( assert ) {
 	assert.ok( method( "TR33 0006 1005 1978 6457 8413 26" ), "Valid IBAN - TR" );
 	assert.ok( method( "AE07 0331 2345 6789 0123 456" ), "Valid IBAN - AE" );
 	assert.ok( method( "GB29 NWBK 6016 1331 9268 19" ), "Valid IBAN - GB" );
+	assert.ok( method( "CR05 0152 0200 1026 2840 66" ), "Valid IBAN - CR" );
+	assert.ok( method( "CR05 1520 2001 0262 8406 6" ), "Valid IBAN - CR: without the leading zero" );
+	assert.ok( !method( "CR05 0015 2020 0102 6284 066" ), "Invalid IBAN - CR: too long" );
+
+	// Letters in the parts where the IBAN registry allows them
+	assert.ok( method( "AZ32 NABZ 0135 AZN0 0001 0019 4400" ), "Valid IBAN - AZ: letters in the account number" );
+	assert.ok( method( "DO56 1AGR 0000 0001 2124 5361 1324" ), "Valid IBAN - DO: digit in the bank code" );
+	assert.ok( method( "MD16 AG00 0EUR 2251 0001 3104" ), "Valid IBAN - MD: letters in the account number" );
+	assert.ok( method( "PK82 SCBL ACC0 0011 2345 6702" ), "Valid IBAN - PK: letters in the account number" );
+	assert.ok( method( "PS47 PALS ACC0 0400 1234 5670 2USD 0" ), "Valid IBAN - PS: letters in the account number" );
 } );
 
 /**
