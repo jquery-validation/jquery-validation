@@ -28,6 +28,27 @@ QUnit.test( "rules() HTML5 required (no value)", function( assert ) {
 	assert.deepEqual( element.rules(), { required: true } );
 } );
 
+QUnit.test( "rules(), empty number attributes", function( assert ) {
+	var form = $( "<form>" +
+			"<input name='text' maxlength minlength=''>" +
+			"<input name='number' type='number' min='' max='' step=''>" +
+			"<input name='range' type='range' min='' max=''>" +
+			"<input name='mixed' type='number' min='' max='10'>" +
+			"<input name='zero' type='number' min='0' max='0'>" +
+			"</form>" ).appendTo( "#qunit-fixture" ),
+		rules = function( name ) {
+			return form.find( "[name='" + name + "']" ).rules();
+		};
+
+	form.validate();
+
+	assert.deepEqual( rules( "text" ), {} );
+	assert.deepEqual( rules( "number" ), { number: true } );
+	assert.deepEqual( rules( "range" ), {} );
+	assert.deepEqual( rules( "mixed" ), { number: true, max: 10 } );
+	assert.deepEqual( rules( "zero" ), { number: true, min: 0, max: 0 } );
+} );
+
 QUnit.test( "rules() - internal - select", function( assert ) {
 	var element = $( "#meal" );
 
