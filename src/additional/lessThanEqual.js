@@ -7,7 +7,7 @@ $.validator.addMethod( "lessThanEqual", function( value, element, param ) {
         } );
     }
 
-    var targetValue = target.val(),
+    var targetValue = this.normalizeValue( target[ 0 ], target.val() ),
         number = String( value ).trim() === "" ? NaN : Number( value ),
         targetNumber = String( targetValue ).trim() === "" ? NaN : Number( targetValue );
 

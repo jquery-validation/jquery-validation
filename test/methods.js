@@ -437,6 +437,45 @@ QUnit.test( "#2469 - step in exponential notation", function( assert ) {
 	assert.ok( step( "60e-1", 1 ), "Value with an exponent that is an integer" );
 } );
 
+QUnit.test( "comparisons normalize both dates before comparing", function( assert ) {
+	var v = $( "#testForm5" ).validate( {
+		normalizer: function( value ) {
+			return value.split( "/" ).reverse().join( "-" );
+		}
+	} );
+
+	$( "#y1" ).val( "31/01/2026" );
+	$( "#y2" ).val( "01/02/2026" );
+	assert.ok( v.element( "#y2" ), "greaterThan compares normalized dates" );
+	assert.ok( v.element( "#y1" ), "lessThan compares normalized dates" );
+	assert.strictEqual( $( "#y1" ).val(), "31/01/2026", "The displayed date is unchanged" );
+} );
+
+QUnit.test( "inclusive comparisons prefer the target's own normalizer", function( assert ) {
+	assert.expect( 3 );
+	var target = $( "#value2" ).val( "2,5" )[ 0 ],
+		v = $( "#form" ).validate( {
+			normalizer: function( value ) {
+				return value;
+			},
+			rules: {
+				action: {
+					greaterThanEqual: "#value2",
+					lessThanEqual: "#value2"
+				},
+				text2: {
+					normalizer: function( value ) {
+						assert.strictEqual( this, target, "The normalizer runs on the target" );
+						return value.replace( ",", "." );
+					}
+				}
+			}
+		} );
+
+	$( "#value1" ).val( "2.5" );
+	assert.ok( v.element( "#value1" ), "Both inclusive comparisons accept equal numbers" );
+} );
+
 QUnit.test( "lessThan", function( assert ) {
 	var v = jQuery( "#form" ).validate(),
 		method = $.validator.methods.lessThan,

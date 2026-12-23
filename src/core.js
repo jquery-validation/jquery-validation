@@ -918,6 +918,19 @@ $.extend( $.validator, {
 			return val;
 		},
 
+		normalizeValue: function( element, value, rules ) {
+			var normalizer;
+
+			// A comparison selector can also match a field outside this form.
+			if ( !element || element.form !== this.currentForm ) {
+				return value;
+			}
+
+			rules = rules || $( element ).rules();
+			normalizer = typeof rules.normalizer === "function" ? rules.normalizer : this.settings.normalizer;
+			return typeof normalizer === "function" ? normalizer.call( element, value ) : value;
+		},
+
 		check: function( element ) {
 			element = this.validationTargetFor( this.clean( element ) );
 
@@ -927,28 +940,15 @@ $.extend( $.validator, {
 				} ).length,
 				dependencyMismatch = false,
 				val = this.elementValue( element ),
-				result, method, rule, normalizer;
+				result, method, rule;
 
 			// Abort any pending Ajax request from a previous call to this method.
 			this.abortRequest( element );
 
-			// Prioritize the local normalizer defined for this element over the global one
-			// if the former exists, otherwise user the global one in case it exists.
-			if ( typeof rules.normalizer === "function" ) {
-				normalizer = rules.normalizer;
-			} else if (	typeof this.settings.normalizer === "function" ) {
-				normalizer = this.settings.normalizer;
-			}
+			val = this.normalizeValue( element, val, rules );
 
-			// If normalizer is defined, then call it to retreive the changed value instead
-			// of using the real one.
-			// Note that `this` in the normalizer is `element`.
-			if ( normalizer ) {
-				val = normalizer.call( element, val );
-
-				// Delete the normalizer from rules to avoid treating it as a pre-defined method.
-				delete rules.normalizer;
-			}
+			// The normalizer is not a validation method.
+			delete rules.normalizer;
 
 			for ( method in rules ) {
 				rule = { method: method, parameters: rules[ method ] };
