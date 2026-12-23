@@ -323,6 +323,67 @@ QUnit.test( "rules(), add messages", function( assert ) {
 	assert.equal( v.errorList.length, 0 );
 } );
 
+QUnit.test( "rules(), add to every selected element", function( assert ) {
+	var form = $( "#testForm1clean" ),
+		fields = $( "#lastnamec, #usernamec" ),
+		v = form.validate(),
+		result;
+
+	result = fields.rules( "add", {
+		required: true,
+		messages: {
+			required: "Custom message"
+		}
+	} );
+
+	assert.deepEqual( result, { required: true }, "returns the rules of the first element" );
+	assert.deepEqual( $( "#lastnamec" ).rules(), { required: true } );
+	assert.deepEqual( $( "#usernamec" ).rules(), { required: true } );
+	assert.deepEqual( $( "#urlc" ).rules(), {}, "leaves other elements alone" );
+
+	v.form();
+	assert.deepEqual( v.errorMap, { lastname: "Custom message", username: "Custom message" } );
+} );
+
+QUnit.test( "rules(), remove from every selected element", function( assert ) {
+	var fields = $( "#lastnamec, #usernamec" ),
+		radios = $( "#testForm10Radio1, #testForm10Radio2" );
+
+	$( "#testForm1clean" ).validate( {
+		rules: {
+			lastname: { required: true, minlength: 2 },
+			username: { required: true, email: true }
+		}
+	} );
+
+	assert.deepEqual( fields.rules( "remove", "required" ), { required: true } );
+	assert.deepEqual( $( "#lastnamec" ).rules(), { minlength: 2 } );
+	assert.deepEqual( $( "#usernamec" ).rules(), { email: true } );
+
+	assert.deepEqual( fields.rules( "remove" ), { minlength: 2 }, "returns the rules of the first element" );
+	assert.deepEqual( $( "#lastnamec" ).rules(), {} );
+	assert.deepEqual( $( "#usernamec" ).rules(), {} );
+
+	// Radio buttons share their rules through the name
+	$( "#testForm10" ).validate( {
+		rules: {
+			testForm10Radio: "required"
+		}
+	} );
+	assert.deepEqual( radios.rules( "remove" ), { required: true }, "returns the removed rules of a group" );
+	assert.deepEqual( radios.rules(), {} );
+} );
+
+QUnit.test( "rules(), add to a set with elements that can't have rules", function( assert ) {
+	$( "#testForm1clean" ).validate();
+
+	// #user is in a form without a validator, #foo isn't a form element
+	$( "#lastnamec, #user, #foo, #urlc" ).rules( "add", "required" );
+
+	assert.deepEqual( $( "#lastnamec" ).rules(), { required: true } );
+	assert.deepEqual( $( "#urlc" ).rules(), { required: true } );
+} );
+
 QUnit.test( "rules(), rangelength attribute as array", function( assert ) {
 	$( "#testForm13" ).validate();
 	assert.deepEqual( $( "#cars-select" ).rules(), {

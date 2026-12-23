@@ -133,6 +133,19 @@ $.extend( $.fn, {
 			return;
 		}
 
+		// Change the rules of every selected element, but return those of the first one
+		if ( command && this.length > 1 ) {
+			data = this.eq( 0 ).rules( command, argument );
+			this.slice( 1 ).each( function() {
+				var form = this.form || $( this ).closest( "form" )[ 0 ];
+
+				if ( form && $.data( form, "validator" ) ) {
+					$( this ).rules( command, argument );
+				}
+			} );
+			return data;
+		}
+
 		if ( !element.form && isContentEditable ) {
 			element.form = this.closest( "form" )[ 0 ];
 			element.name = this.attr( "name" );
