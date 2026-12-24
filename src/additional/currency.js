@@ -30,11 +30,17 @@ $.validator.addMethod( "currency", function( value, element, param ) {
     var isParamString = typeof param === "string",
         symbol = isParamString ? param : param[ 0 ],
         soft = isParamString ? true : param[ 1 ],
-        regex;
+        separator, regex;
 
-    symbol = symbol.replace( /,/g, "" );
-    symbol = soft ? symbol + "]" : symbol + "]?";
-    regex = "^[" + symbol + "([1-9]{1}[0-9]{0,2}(\\,[0-9]{3})*(\\.[0-9]{0,2})?|[1-9]{1}[0-9]{0,}(\\.[0-9]{0,2})?|0(\\.[0-9]{0,2})?|(\\.[0-9]{1,2})?)$";
+    // Currency signs without commas, like "$£€", are a list of single signs
+    separator = /^[\s$\u00A2-\u00A5\u0E3F\u20A0-\u20CF]+$/.test( symbol ) ? "" : ",";
+
+    // Match one whole symbol of the list, with regex special characters escaped
+    symbol = $.map( symbol.split( separator ), function( item ) {
+        return item.trim().replace( /[\-\[\]\/\{\}\(\)\*\+\?\.\\\^\$\|]/g, "\\$&" ) || null;
+    } ).join( "|" );
+    symbol = soft ? symbol + ")" : symbol + ")?";
+    regex = "^(?:" + symbol + "([1-9]{1}[0-9]{0,2}(\\,[0-9]{3})*(\\.[0-9]{0,2})?|[1-9]{1}[0-9]{0,}(\\.[0-9]{0,2})?|0(\\.[0-9]{0,2})?|(\\.[0-9]{1,2})?)$";
     regex = new RegExp( regex );
     return this.optional( element ) || regex.test( value );
 

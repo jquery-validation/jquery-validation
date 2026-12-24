@@ -2042,6 +2042,39 @@ QUnit.test( "currency", function( assert ) { // Works with any symbol
 	assert.ok( !method( "9.99,9", "£" ), "Invalid currency" );
 } );
 
+QUnit.test( "currency, symbols with several characters", function( assert ) {
+	var method = methodTest( "currency" );
+	assert.ok( method( "RM100", "RM" ), "Whole symbol" );
+	assert.ok( method( "RM1,234.50", [ "RM", false ] ), "Whole symbol, optional" );
+	assert.ok( method( "100", [ "RM", false ] ), "Optional symbol left out" );
+	assert.ok( !method( "100", "RM" ), "Required symbol left out" );
+	assert.ok( !method( "R100", "RM" ), "Only the first character of the symbol" );
+	assert.ok( !method( "M100", [ "RM", false ] ), "Only the last character of the symbol" );
+	assert.ok( method( "kr100", "$,kr" ), "Second symbol of a list" );
+	assert.ok( !method( "k100", "$,kr" ), "Part of the second symbol of a list" );
+} );
+
+QUnit.test( "currency, symbols with special characters", function( assert ) {
+	var method = methodTest( "currency" );
+	assert.ok( method( "$100", "$" ), "Dollar sign" );
+	assert.ok( method( "$100", [ "$", false ] ), "Dollar sign, optional" );
+	assert.ok( method( "R$100", "R$" ), "Dollar sign at the end of the symbol" );
+	assert.ok( !method( "$100", "R$" ), "Only the dollar sign of the symbol" );
+	assert.ok( method( "Rs.100", "Rs." ), "Dot at the end of the symbol" );
+	assert.ok( !method( "Rsx100", "Rs." ), "Dot only matches a dot" );
+} );
+
+QUnit.test( "currency, list of symbols", function( assert ) {
+	var method = methodTest( "currency" );
+	assert.ok( method( "$100", "$,£,¢" ), "First symbol" );
+	assert.ok( method( "¢100", "$,£,¢" ), "Last symbol" );
+	assert.ok( method( "£100", "$, £" ), "Space after the comma" );
+	assert.ok( method( "€100", "$£€" ), "Currency signs without commas" );
+	assert.ok( !method( "$£€100", "$£€" ), "Several signs of a list without commas" );
+	assert.ok( !method( "€100", "$,£,¢" ), "Symbol not in the list" );
+	assert.ok( !method( "100", "$," ), "Trailing comma keeps the symbol required" );
+} );
+
 QUnit.test( "postalCodeCA", function( assert ) {
 	var method = methodTest( "postalCodeCA" );
 	assert.ok( method( "H0H0H0" ), "Valid Canadian postal code: all upper case with no space" );
