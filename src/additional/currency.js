@@ -33,7 +33,7 @@ $.validator.addMethod( "currency", function( value, element, param ) {
         separator, regex;
 
     // Currency signs without commas, like "$£€", are a list of single signs
-    separator = /^[$\u00A2-\u00A5\u20A0-\u20CF]+$/.test( symbol ) ? "" : ",";
+    separator = /^[\s$\u00A2-\u00A5\u0E3F\u20A0-\u20CF]+$/.test( symbol ) ? "" : ",";
 
     // Match one whole symbol of the list, with regex special characters escaped
     symbol = $.map( symbol.split( separator ), function( item ) {
