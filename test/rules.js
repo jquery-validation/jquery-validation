@@ -377,11 +377,21 @@ QUnit.test( "rules(), remove from every selected element", function( assert ) {
 QUnit.test( "rules(), add to a set with elements that can't have rules", function( assert ) {
 	$( "#testForm1clean" ).validate();
 
-	// #user is in a form without a validator, #foo isn't a form element
-	$( "#lastnamec, #user, #foo, #urlc" ).rules( "add", "required" );
+	// #firstname and #user are in forms without a validator. jQuery sorts the set
+	// in document order, so #firstname is the first element of the set.
+	$( "#firstname, #lastnamec, #user" ).rules( "add", { minlength: 5 } );
 
-	assert.deepEqual( $( "#lastnamec" ).rules(), { required: true } );
-	assert.deepEqual( $( "#urlc" ).rules(), { required: true } );
+	// #foo isn't a form element, and is the first element of the set
+	$( "#foo, #urlc" ).rules( "add", { minlength: 5 } );
+
+	assert.deepEqual( $( "#lastnamec" ).rules(), { minlength: 5 } );
+	assert.deepEqual( $( "#urlc" ).rules(), { minlength: 5 } );
+
+	$( "#testForm1" ).validate();
+	assert.deepEqual( $( "#firstname" ).rules(), { required: true, minlength: 2 }, "leaves #firstname alone" );
+
+	$( "#signupForm" ).validate();
+	assert.deepEqual( $( "#user" ).rules(), { required: true, minlength: 3 }, "leaves #user alone" );
 } );
 
 QUnit.test( "rules(), rangelength attribute as array", function( assert ) {
