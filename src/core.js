@@ -126,11 +126,20 @@ $.extend( $.fn, {
 	rules: function( command, argument ) {
 		var element = this[ 0 ],
 			isContentEditable = typeof this.attr( "contenteditable" ) !== "undefined" && this.attr( "contenteditable" ) !== "false",
-			settings, staticRules, existingRules, data, param, filtered;
+			validator, settings, staticRules, existingRules, data, param, filtered;
 
 		// If nothing is selected, return empty object; can't chain anyway
 		if ( element == null ) {
 			return;
+		}
+
+		// Change the rules of every selected element, but return those of the first one
+		if ( command && this.length > 1 ) {
+			data = this.eq( 0 ).rules( command, argument );
+			this.slice( 1 ).each( function() {
+				$( this ).rules( command, argument );
+			} );
+			return data;
 		}
 
 		if ( !element.form && isContentEditable ) {
@@ -143,7 +152,14 @@ $.extend( $.fn, {
 		}
 
 		if ( command ) {
-			settings = $.data( element.form, "validator" ).settings;
+			validator = $.data( element.form, "validator" );
+
+			// Can't change rules of an element whose form isn't validated
+			if ( !validator ) {
+				return;
+			}
+
+			settings = validator.settings;
 			staticRules = settings.rules;
 			existingRules = $.validator.staticRules( element );
 			switch ( command ) {
