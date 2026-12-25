@@ -1,0 +1,267 @@
+# Releases a new version of the plugin.
+#
+# How to release:
+#   1. Make sure package.json on the branch has the right "x.y.z-pre" version.
+#      Releasing "1.2.3-pre" produces "1.2.3" and leaves the branch at "1.2.4-pre".
+#   2. Actions > release > Run workflow, on the branch to release from.
+#      Tick "dry run" to build and check everything without changing anything.
+#
+# What it does (the steps mirror what jquery-release used to do for this project):
+#   - adds the new version's entries to changelog.md, generated from the commit
+#     messages since the previous version (see build/changelog.js), and pushes
+#     that to the branch. To word the entries yourself, add them to changelog.md
+#     before releasing, below a "1.2.3 / <date>" heading; they are then kept as is.
+#   - builds and tests the release, commits the built files and tags that commit
+#   - pushes the tag, publishes it to npm and creates the GitHub release
+#   - bumps the branch to the next "-pre" version
+# Pre-releases are only tagged and published: no changelog entries, no version bump.
+#
+# The website is not updated from here: the website repository has its own
+# workflow (update-version.yml) that picks up the latest GitHub release.
+#
+# One-time setup: npm publishing uses trusted publishing (OIDC), so no token is
+# needed. On npmjs.com, open the package's Settings > Trusted publishing and add
+# a GitHub Actions publisher for this repository with workflow filename
+# "release.yml", allowing both "npm publish" and "npm dist-tag".
+# See https://docs.npmjs.com/trusted-publishers
+name: release
+
+on:
+    workflow_dispatch:
+        inputs:
+            dry_run:
+                description: "Dry run: build and check everything, but don't push, publish or create the GitHub release"
+                type: boolean
+                default: false
+            pre_release:
+                description: "Pre-release version, e.g. 1.23.0-rc.1. Leave empty for a stable release"
+                type: string
+            prev_version:
+                description: "Previous version. Only needed for major (x.0.0) releases"
+                type: string
+
+permissions: {}
+
+# Never run two releases at the same time
+concurrency: release
+
+jobs:
+    release:
+        if: github.ref_type == 'branch'
+        runs-on: ubuntu-22.04
+
+        permissions:
+            contents: write # push the tag and the version bump, create the GitHub release
+            id-token: write # npm trusted publishing
+
+        defaults:
+            run:
+                shell: bash
+
+        env:
+            BRANCH: ${{ github.ref_name }}
+            PRE_RELEASE: ${{ inputs.pre_release }}
+            PREV_VERSION_INPUT: ${{ inputs.prev_version }}
+            DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  # The full history and all tags are needed to find the previous version
+                  fetch-depth: 0
+
+            # The release build doesn't run on Node 26+, and npm >= 11.21 is needed for trusted publishing
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  registry-url: https://registry.npmjs.org
+                  package-manager-cache: false
+
+            - name: Configure git
+              run: |
+                  git config user.name "$GITHUB_ACTOR"
+                  git config user.email "$GITHUB_ACTOR_ID+$GITHUB_ACTOR@users.noreply.github.com"
+
+            - name: Install dependencies
+              run: npm install --no-save
+
+            - name: Calculate versions
+              run: |
+                  abort() {
+                      echo "::error::$1"
+                      exit 1
+                  }
+
+                  current=$(node -p "require( './package.json' ).version")
+                  if [[ $current != *-pre ]]; then
+                      abort "The version must be a pre version, e.g., 1.2.3-pre. The current version is $current."
+                  fi
+
+                  new=${PRE_RELEASE:-${current%-pre}}
+                  semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+                  if [[ ! $new =~ $semver ]]; then
+                      abort "Not a valid semver version: $new"
+                  fi
+                  major=${BASH_REMATCH[1]}
+                  minor=${BASH_REMATCH[2]}
+                  patch=${BASH_REMATCH[3]}
+
+                  if (( minor == 0 && patch == 0 )); then
+                      prev=$PREV_VERSION_INPUT
+                      if [[ -z $prev ]]; then
+                          abort "For major releases, set the previous version input."
+                      fi
+                  elif (( patch == 0 )); then
+                      prev=$(git for-each-ref --count=1 --sort=-authordate --format="%(refname:short)" \
+                          "refs/tags/$major.$(( minor - 1 ))*")
+                  else
+                      prev=$major.$minor.$(( patch - 1 ))
+                  fi
+
+                  if [[ -n $PRE_RELEASE ]]; then
+                      next=$current
+                  else
+                      next=$major.$minor.$(( patch + 1 ))-pre
+                  fi
+
+                  if ! git rev-parse --quiet --verify "refs/tags/$prev" > /dev/null; then
+                      abort "The previous version's tag does not exist: $prev"
+                  fi
+                  if git rev-parse --quiet --verify "refs/tags/$new" > /dev/null; then
+                      abort "The tag $new already exists."
+                  fi
+
+                  echo "We are going from $prev to $new."
+                  echo "After the release, the version will be $next."
+                  {
+                      echo "NEW_VERSION=$new"
+                      echo "PREV_VERSION=$prev"
+                      echo "NEXT_VERSION=$next"
+                  } >> "$GITHUB_ENV"
+
+            # Fail now, rather than after the tag has been pushed, if npm won't let this workflow publish
+            - name: Check npm access
+              run: |
+                  abort() {
+                      echo "::error::$1"
+                      exit 1
+                  }
+
+                  npm_version=$(npm --version)
+                  if [[ $(printf '%s\n' 11.21.0 "$npm_version" | sort -V | head -n 1) != 11.21.0 ]]; then
+                      abort "npm >= 11.21.0 is required for trusted publishing of dist-tags, found $npm_version."
+                  fi
+
+                  package=$(node -p "require( './package.json' ).name")
+                  id_token=$(curl --silent --show-error --fail \
+                      --header "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                      "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org" | jq --raw-output .value)
+                  echo "::add-mask::$id_token"
+
+                  # The same token exchange that "npm publish" does, the returned token is discarded
+                  response=$(curl --silent --show-error --request POST \
+                      --header "Authorization: Bearer $id_token" \
+                      --output /dev/null --write-out "%{http_code}" \
+                      "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/$package")
+                  if [[ $response != 201 ]]; then
+                      abort "npm rejected this workflow as a trusted publisher of $package (HTTP $response). See the setup notes at the top of release.yml."
+                  fi
+                  echo "npm accepts this workflow as a trusted publisher of $package."
+
+            - name: Update changelog
+              if: ${{ inputs.pre_release == '' }}
+              run: |
+                  node build/changelog.js "$PREV_VERSION" "$NEW_VERSION" | tee "$RUNNER_TEMP/changelog.txt"
+                  if ! git diff --quiet changelog.md; then
+                      git commit --quiet -m "Chore: Add $NEW_VERSION entries to changelog" changelog.md
+                  fi
+
+            - name: Build release
+              run: |
+                  git checkout -b release
+                  node build/set-version.js "$NEW_VERSION" package.json bower.json validation.jquery.json
+                  npx grunt release
+
+                  # Keep the list of dist files in sync with package.json's files key
+                  git add -f \
+                      dist/localization/ \
+                      dist/additional-methods.js \
+                      dist/additional-methods.min.js \
+                      dist/jquery.validate.js \
+                      dist/jquery.validate.min.js \
+                      dist/jquery-validation-sri.json \
+                      package.json bower.json validation.jquery.json
+                  git commit --quiet -m "$NEW_VERSION"
+                  git tag "$NEW_VERSION"
+                  git show --stat --format="%H%n%an <%ae>%n%s" "$NEW_VERSION" -- . ":!dist/localization"
+
+            # In a dry run this is the place to check what would have been released
+            - if: ${{ inputs.dry_run }}
+              uses: actions/upload-artifact@v7
+              with:
+                  name: jquery-validation-${{ env.NEW_VERSION }}
+                  path: dist/
+                  if-no-files-found: error
+
+            # Pushed before anything is tagged or published, so that a rejected push stops the release early
+            - name: Push changelog
+              if: ${{ inputs.pre_release == '' }}
+              run: git push $DRY_RUN origin "$BRANCH"
+
+            - name: Push tag
+              run: git push $DRY_RUN origin "refs/tags/$NEW_VERSION"
+
+            - name: Publish to npm
+              run: |
+                  package=$(node -p "require( './package.json' ).name")
+                  if [[ -n $PRE_RELEASE ]]; then
+                      npm publish $DRY_RUN --tag beta
+                  else
+                      npm publish $DRY_RUN --tag latest
+                      if [[ -z $DRY_RUN ]]; then
+                          npm dist-tag add "$package@$NEW_VERSION" beta
+                      fi
+                  fi
+
+            # The generated notes list the changes since the previous version and who contributed them
+            - name: Create GitHub release
+              if: ${{ !inputs.dry_run }}
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  gh release create "$NEW_VERSION" "dist/jquery-validation-$NEW_VERSION.zip" \
+                      --title "$NEW_VERSION" --generate-notes --notes-start-tag "$PREV_VERSION" \
+                      --verify-tag ${PRE_RELEASE:+--prerelease}
+
+            - name: Update branch version
+              if: ${{ inputs.pre_release == '' }}
+              run: |
+                  git checkout "$BRANCH"
+                  node build/set-version.js "$NEXT_VERSION" package.json
+                  git commit --quiet -am "Build: Updating the $BRANCH version to $NEXT_VERSION."
+                  git show --stat --format="%H%n%an <%ae>%n%s"
+                  git push $DRY_RUN origin "$BRANCH"
+
+            - name: Summary
+              run: |
+                  url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+                  {
+                      if [[ -n $DRY_RUN ]]; then
+                          echo "## Dry run of $NEW_VERSION"
+                          echo "Nothing was pushed or published. The built files are attached to this run as an artifact."
+                      else
+                          echo "## Released $NEW_VERSION"
+                          echo "- [GitHub release]($url/releases/tag/$NEW_VERSION)"
+                          echo "- [npm](https://www.npmjs.com/package/jquery-validation/v/$NEW_VERSION)"
+                          if [[ -z $PRE_RELEASE ]]; then
+                              echo "- The [website]($url.github.io/actions/workflows/update-version.yml) picks up the new version within the hour"
+                          fi
+                      fi
+                      if [[ -f $RUNNER_TEMP/changelog.txt ]]; then
+                          echo
+                          echo "### Changelog"
+                          echo '```'
+                          cat "$RUNNER_TEMP/changelog.txt"
+                          echo '```'
+                      fi
+                  } >> "$GITHUB_STEP_SUMMARY"
