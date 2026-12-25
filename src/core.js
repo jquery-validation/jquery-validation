@@ -934,6 +934,42 @@ $.extend( $.validator, {
 			return val;
 		},
 
+		// Returns the value of a comparison target (the field named by equalTo,
+		// lessThan, etc.) the way its own validation reads it, so that both
+		// sides of a comparison are read and normalized alike.
+		comparisonValue: function( target ) {
+			var element = $( target )[ 0 ],
+				inForm, name, rules, normalizer, value;
+
+			if ( !element ) {
+				return undefined;
+			}
+
+			// Contenteditable elements have no `form` property until elements() sets one.
+			inForm = element.form ?
+				element.form === this.currentForm :
+				$.contains( this.currentForm, element );
+
+			// A selector can match a field outside this form. Its value and
+			// normalizer aren't this validator's to interpret, so compare it as is.
+			if ( !inForm ) {
+				return $( element ).val();
+			}
+
+			value = this.elementValue( element );
+
+			// Look the normalizer up in the static rules instead of calling rules():
+			// that would evaluate the target's `depends` callbacks, which can reset
+			// the target's error state.
+			name = element.name || $( element ).attr( "name" );
+			rules = this.settings.rules && name ?
+				$.validator.normalizeRule( this.settings.rules[ name ] ) || {} :
+				{};
+			normalizer = typeof rules.normalizer === "function" ? rules.normalizer : this.settings.normalizer;
+
+			return typeof normalizer === "function" ? normalizer.call( element, value ) : value;
+		},
+
 		check: function( element ) {
 			element = this.validationTargetFor( this.clean( element ) );
 
@@ -1877,7 +1913,7 @@ $.extend( $.validator, {
 					$( element ).valid();
 				} );
 			}
-			return value === target.val();
+			return value === this.comparisonValue( target );
 		},
 
 		// https://jqueryvalidation.org/remote-method/

@@ -7,7 +7,7 @@ $.validator.addMethod( "greaterThanEqual", function( value, element, param ) {
         } );
     }
 
-    var targetValue = target.val(),
+    var targetValue = this.comparisonValue( target ),
         number = String( value ).trim() === "" ? NaN : Number( value ),
         targetNumber = String( targetValue ).trim() === "" ? NaN : Number( targetValue );
 

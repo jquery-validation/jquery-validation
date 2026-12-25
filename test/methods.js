@@ -437,6 +437,154 @@ QUnit.test( "#2469 - step in exponential notation", function( assert ) {
 	assert.ok( step( "60e-1", 1 ), "Value with an exponent that is an integer" );
 } );
 
+QUnit.test( "comparisons normalize both dates before comparing", function( assert ) {
+	var v = $( "#testForm5" ).validate( {
+		normalizer: function( value ) {
+			return value.split( "/" ).reverse().join( "-" );
+		}
+	} );
+
+	$( "#y1" ).val( "31/01/2026" );
+	$( "#y2" ).val( "01/02/2026" );
+	assert.ok( v.element( "#y2" ), "greaterThan compares normalized dates" );
+	assert.ok( v.element( "#y1" ), "lessThan compares normalized dates" );
+	assert.strictEqual( $( "#y1" ).val(), "31/01/2026", "The displayed date is unchanged" );
+} );
+
+QUnit.test( "inclusive comparisons prefer the target's own normalizer", function( assert ) {
+	assert.expect( 3 );
+	var target = $( "#value2" ).val( "2,5" )[ 0 ],
+		v = $( "#form" ).validate( {
+			normalizer: function( value ) {
+				return value;
+			},
+			rules: {
+				action: {
+					greaterThanEqual: "#value2",
+					lessThanEqual: "#value2"
+				},
+				text2: {
+					normalizer: function( value ) {
+						assert.strictEqual( this, target, "The normalizer runs on the target" );
+						return value.replace( ",", "." );
+					}
+				}
+			}
+		} );
+
+	$( "#value1" ).val( "2.5" );
+	assert.ok( v.element( "#value1" ), "Both inclusive comparisons accept equal numbers" );
+} );
+
+QUnit.test( "strict comparisons use the target's own normalizer", function( assert ) {
+	var v = $( "#form" ).validate( {
+		rules: {
+			text2: {
+				normalizer: function( value ) {
+					return value.replace( ",", "." );
+				}
+			}
+		}
+	} );
+
+	$( "#value2" ).val( "2,5" );
+
+	$( "#value1" ).rules( "add", { lessThan: "#value2" } );
+	$( "#value1" ).val( "2.4" );
+	assert.ok( v.element( "#value1" ), "lessThan compares against the normalized target" );
+
+	$( "#value1" ).rules( "remove", "lessThan" );
+	$( "#value1" ).rules( "add", { greaterThan: "#value2" } );
+	$( "#value1" ).val( "10" );
+	assert.ok( v.element( "#value1" ), "greaterThan compares against the normalized target" );
+} );
+
+QUnit.test( "equalTo and notEqualTo normalize the target", function( assert ) {
+	var v = $( "#form" ).validate( {
+			normalizer: function( value ) {
+				return value.trim();
+			},
+			rules: {
+				action: {
+					equalTo: "#value2"
+				}
+			}
+		} ),
+		element = $( "#value1" )[ 0 ];
+
+	$( "#value2" ).val( "abc  " );
+	$( "#value1" ).val( "abc" );
+	assert.ok( v.element( "#value1" ), "equalTo trims the target as well as the source" );
+	assert.ok( !$.validator.methods.notEqualTo.call( v, "abc", element, "#value2" ),
+		"notEqualTo trims the target as well as the source" );
+} );
+
+QUnit.test( "comparisons don't evaluate the target's rules", function( assert ) {
+	var dependsCalls = 0,
+		v = $( "#form" ).validate( {
+			rules: {
+				action: {
+					lessThan: "#value2"
+				},
+				text2: {
+					number: true,
+					required: {
+						depends: function() {
+							dependsCalls++;
+							return false;
+						}
+					}
+				}
+			}
+		} );
+
+	$( "#value2" ).val( "abc" );
+	assert.ok( !v.element( "#value2" ), "The target is invalid" );
+	assert.ok( $( "#value2" ).hasClass( "error" ), "The target is highlighted" );
+
+	dependsCalls = 0;
+	$( "#value1" ).val( "1" );
+	v.element( "#value1" );
+	assert.strictEqual( dependsCalls, 0, "The target's depends callback isn't called" );
+	assert.ok( $( "#value2" ).hasClass( "error" ), "The target is still highlighted" );
+} );
+
+QUnit.test( "comparisons don't normalize a target outside the form", function( assert ) {
+	var outsideTarget = $( "#y2" ).val( "01/02/2026" )[ 0 ],
+		v = $( "#form" ).validate( {
+			normalizer: function( value ) {
+				assert.notStrictEqual( this, outsideTarget, "The normalizer doesn't run on the outside target" );
+				return value.split( "/" ).reverse().join( "-" );
+			},
+			rules: {
+				action: {
+					lessThan: "#y2"
+				}
+			}
+		} );
+
+	// Normalized, the target would be "2026-02-01" and this value would be less than it.
+	$( "#value1" ).val( "2026-01-31" );
+	assert.ok( !v.element( "#value1" ), "The target's raw value is compared" );
+} );
+
+QUnit.test( "comparisons read a contenteditable target's text", function( assert ) {
+	var v = $( "#contenteditableForm" ).validate( {
+		normalizer: function( value ) {
+			return value.trim();
+		},
+		rules: {
+			field4: {
+				equalTo: "#contenteditableNumberValid"
+			}
+		}
+	} );
+
+	$( "#contenteditableNumberValid" ).text( "123 " );
+	$( "#contenteditableInput" ).val( "123" );
+	assert.ok( v.element( "#contenteditableInput" ), "The target's text is read and normalized" );
+} );
+
 QUnit.test( "lessThan", function( assert ) {
 	var v = jQuery( "#form" ).validate(),
 		method = $.validator.methods.lessThan,
