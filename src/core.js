@@ -918,16 +918,39 @@ $.extend( $.validator, {
 			return val;
 		},
 
-		normalizeValue: function( element, value, rules ) {
-			var normalizer;
+		// Returns the value of a comparison target (the field named by equalTo,
+		// lessThan, etc.) the way its own validation reads it, so that both
+		// sides of a comparison are read and normalized alike.
+		comparisonValue: function( target ) {
+			var element = $( target )[ 0 ],
+				inForm, name, rules, normalizer, value;
 
-			// A comparison selector can also match a field outside this form.
-			if ( !element || element.form !== this.currentForm ) {
-				return value;
+			if ( !element ) {
+				return undefined;
 			}
 
-			rules = rules || $( element ).rules();
+			// Contenteditable elements have no `form` property until elements() sets one.
+			inForm = element.form ?
+				element.form === this.currentForm :
+				$.contains( this.currentForm, element );
+
+			// A selector can match a field outside this form. Its value and
+			// normalizer aren't this validator's to interpret, so compare it as is.
+			if ( !inForm ) {
+				return $( element ).val();
+			}
+
+			value = this.elementValue( element );
+
+			// Look the normalizer up in the static rules instead of calling rules():
+			// that would evaluate the target's `depends` callbacks, which can reset
+			// the target's error state.
+			name = element.name || $( element ).attr( "name" );
+			rules = this.settings.rules && name ?
+				$.validator.normalizeRule( this.settings.rules[ name ] ) || {} :
+				{};
 			normalizer = typeof rules.normalizer === "function" ? rules.normalizer : this.settings.normalizer;
+
 			return typeof normalizer === "function" ? normalizer.call( element, value ) : value;
 		},
 
@@ -940,15 +963,28 @@ $.extend( $.validator, {
 				} ).length,
 				dependencyMismatch = false,
 				val = this.elementValue( element ),
-				result, method, rule;
+				result, method, rule, normalizer;
 
 			// Abort any pending Ajax request from a previous call to this method.
 			this.abortRequest( element );
 
-			val = this.normalizeValue( element, val, rules );
+			// Prioritize the local normalizer defined for this element over the global one
+			// if the former exists, otherwise user the global one in case it exists.
+			if ( typeof rules.normalizer === "function" ) {
+				normalizer = rules.normalizer;
+			} else if (	typeof this.settings.normalizer === "function" ) {
+				normalizer = this.settings.normalizer;
+			}
 
-			// The normalizer is not a validation method.
-			delete rules.normalizer;
+			// If normalizer is defined, then call it to retreive the changed value instead
+			// of using the real one.
+			// Note that `this` in the normalizer is `element`.
+			if ( normalizer ) {
+				val = normalizer.call( element, val );
+
+				// Delete the normalizer from rules to avoid treating it as a pre-defined method.
+				delete rules.normalizer;
+			}
 
 			for ( method in rules ) {
 				rule = { method: method, parameters: rules[ method ] };
@@ -1861,7 +1897,7 @@ $.extend( $.validator, {
 					$( element ).valid();
 				} );
 			}
-			return value === target.val();
+			return value === this.comparisonValue( target );
 		},
 
 		// https://jqueryvalidation.org/remote-method/
