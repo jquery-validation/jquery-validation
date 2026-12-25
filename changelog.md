@@ -1,3 +1,25 @@
+1.23.0 / 2026-12-25
+===================
+
+## Core
+  * Validate inputs with duplicate name / name[] arrays, instead of just the first item [#2498](https://github.com/jquery-validation/jquery-validation/pull/2498)
+  * Support steps below 1e-6 in the step method [#2541](https://github.com/jquery-validation/jquery-validation/pull/2541)
+  * Ignore empty min, max, step and maxlength attributes [#2543](https://github.com/jquery-validation/jquery-validation/pull/2543)
+  * Add and remove rules on every selected element [#2544](https://github.com/jquery-validation/jquery-validation/pull/2544)
+
+## Additional
+  * Fix wildcard handling in accept method [#2531](https://github.com/jquery-validation/jquery-validation/pull/2531)
+  * Compare lessThan family numerically [#2540](https://github.com/jquery-validation/jquery-validation/pull/2540)
+  * Accept all valid IBANs from CR, AZ, DO, MD, PK and PS [#2542](https://github.com/jquery-validation/jquery-validation/pull/2542)
+  * Support currency symbols with several characters [#2545](https://github.com/jquery-validation/jquery-validation/pull/2545)
+  * Normalize comparison targets [#2547](https://github.com/jquery-validation/jquery-validation/pull/2547)
+  * Add IBAN formats for Oman and Qatar [#2548](https://github.com/jquery-validation/jquery-validation/pull/2548)
+
+## Localisation
+  * Add French accept translation [#2534](https://github.com/jquery-validation/jquery-validation/pull/2534)
+  * Add Norwegian Nynorsk (nn) messages [#2538](https://github.com/jquery-validation/jquery-validation/pull/2538)
+  * Complete Arabic translations [#2546](https://github.com/jquery-validation/jquery-validation/pull/2546)
+
 1.22.1 / 2026-02-18
 ===================
 
