@@ -1320,9 +1320,12 @@ QUnit.test( "iban", function( assert ) {
 	assert.ok( method( "ME25 5050 0001 2345 6789 51" ), "Valid IBAN - ME" );
 	assert.ok( method( "NL39 RABO 0300 0652 64" ), "Valid IBAN - NL" );
 	assert.ok( method( "NO93 8601 1117 947" ), "Valid IBAN - NO" );
+	assert.ok( method( "OM81 0180 0000 0129 9123 456" ), "Valid IBAN - OM" );
+	assert.ok( !method( "OM46 0180 0000 0129 9123 4567" ), "Invalid IBAN - OM: too long, but correct checksum" );
 	assert.ok( method( "PK36 SCBL 0000 0011 2345 6702" ), "Valid IBAN - PK" );
 	assert.ok( method( "PL60 1020 1026 0000 0422 7020 1111" ), "Valid IBAN - PL" );
 	assert.ok( method( "PT50 0002 0123 1234 5678 9015 4" ), "Valid IBAN - PT" );
+	assert.ok( method( "QA58 DOHB 0000 1234 5678 90AB CDEF G" ), "Valid IBAN - QA" );
 	assert.ok( method( "RO49 AAAA 1B31 0075 9384 0000" ), "Valid IBAN - RO" );
 	assert.ok( method( "SM86 U032 2509 8000 0000 0270 100" ), "Valid IBAN - SM" );
 	assert.ok( method( "SA03 8000 0000 6080 1016 7519" ), "Valid IBAN - SA" );
