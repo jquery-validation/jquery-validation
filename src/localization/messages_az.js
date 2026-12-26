@@ -4,7 +4,7 @@
  */
 $.extend( $.validator.messages, {
 	required: "Bu xana mütləq doldurulmalıdır.",
-	remote: "Zəhmət olmasa, düzgün məna daxil edin.",
+	remote: "Zəhmət olmasa, düzgün dəyər daxil edin.",
 	email: "Zəhmət olmasa, düzgün elektron poçt daxil edin.",
 	url: "Zəhmət olmasa, düzgün URL daxil edin.",
 	date: "Zəhmət olmasa, düzgün tarix daxil edin.",
@@ -12,7 +12,7 @@ $.extend( $.validator.messages, {
 	number: "Zəhmət olmasa, düzgün rəqəm daxil edin.",
 	digits: "Zəhmət olmasa, yalnız rəqəm daxil edin.",
 	creditcard: "Zəhmət olmasa, düzgün kredit kart nömrəsini daxil edin.",
-	equalTo: "Zəhmət olmasa, eyni mənanı bir daha daxil edin.",
+	equalTo: "Zəhmət olmasa, eyni dəyəri bir daha daxil edin.",
 	extension: "Zəhmət olmasa, düzgün genişlənməyə malik faylı seçin.",
 	maxlength: $.validator.format( "Zəhmət olmasa, {0} simvoldan çox olmayaraq daxil edin." ),
 	minlength: $.validator.format( "Zəhmət olmasa, {0} simvoldan az olmayaraq daxil edin." ),
