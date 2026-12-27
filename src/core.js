@@ -274,6 +274,19 @@ $.validator.format = function( source, params ) {
 	return source;
 };
 
+function shouldRevalidate( validator, element ) {
+	return element.name in validator.submitted || element.name in validator.invalid;
+}
+
+function sameSelectValue( select, value ) {
+	var current = $( select ).val();
+
+	return current === value || ( Array.isArray( current ) && Array.isArray( value ) &&
+		current.length === value.length && current.every( function( item, index ) {
+			return item === value[ index ];
+		} ) );
+}
+
 $.extend( $.validator, {
 
 	defaults: {
@@ -332,7 +345,7 @@ $.extend( $.validator, {
 
 			if ( event.which === 9 && this.elementValue( element ) === "" || $.inArray( event.keyCode, excludedKeys ) !== -1 ) {
 				return;
-			} else if ( element.name in this.submitted || element.name in this.invalid ) {
+			} else if ( shouldRevalidate( this, element ) ) {
 				this.element( element );
 			}
 		},
@@ -405,6 +418,7 @@ $.extend( $.validator, {
 			this.reset();
 
 			var currentForm = this.currentForm,
+				validator = this,
 				groups = ( this.groups = {} ),
 				rules;
 			$.each( this.settings.groups, function( key, value ) {
@@ -429,15 +443,39 @@ $.extend( $.validator, {
 					this.name = $( this ).attr( "name" );
 				}
 
-				// Ignore the element if it belongs to another form. This will happen mainly
-				// when setting the `form` attribute of an input to the id of another form.
-				if ( currentForm !== this.form ) {
+				// Ignore elements belonging to another form and events queued
+				// before an earlier handler destroyed or replaced this validator.
+				if ( currentForm !== this.form || $.data( currentForm, "validator" ) !== validator ) {
 					return;
 				}
 
-				var validator = $.data( this.form, "validator" ),
-					eventType = "on" + event.type.replace( /^validate/, "" ),
-					settings = validator.settings;
+				var eventType = "on" + event.type.replace( /^validate/, "" ),
+					settings = validator.settings,
+					useDefaults = settings.onclick === defaultOnclick && settings.onkeyup === defaultOnkeyup,
+					change = validator.lastSelectChange;
+
+				// A select can change without a click or a usable keyup.
+				validator.lastSelectChange = null;
+				if ( event.type === "change" ) {
+					if ( useDefaults && shouldRevalidate( validator, this ) && !$( this ).is( settings.ignore ) ) {
+						change = { select: this, value: $( this ).val() };
+						validator.element( this );
+						validator.lastSelectChange = change;
+					}
+					return;
+				}
+
+				// Skip only the native event for the selection just checked.
+				// A click on an option also bubbles through its select.
+				if ( change && useDefaults && event.originalEvent && ( event.type === "click" || event.type === "keyup" ) &&
+					( this === change.select || $.contains( change.select, this ) ) &&
+					sameSelectValue( change.select, change.value ) ) {
+					if ( this !== change.select ) {
+						validator.lastSelectChange = change;
+					}
+					return;
+				}
+
 				if ( settings[ eventType ] && !$( this ).is( settings.ignore ) ) {
 					settings[ eventType ].call( validator, this, event );
 				}
@@ -449,6 +487,11 @@ $.extend( $.validator, {
 			var clickListeners = [ "select", "option", "[type='radio']", "[type='checkbox']" ];
 			$( this.currentForm )
 				.on( "focusin.validate focusout.validate keyup.validate", focusListeners.concat( this.settings.customElements ).join( ", " ), delegate )
+
+				.on( "change.validate", "select", delegate )
+				.on( "mousedown.validate keydown.validate", "select", function() {
+					validator.lastSelectChange = null;
+				} )
 
 				// Support: Chrome, oldIE
 				// "select" is provided as event.target when clicking a option
@@ -873,6 +916,7 @@ $.extend( $.validator, {
 
 		reset: function() {
 			this.resetInternals();
+			this.lastSelectChange = null;
 			this.currentElements = $( [] );
 		},
 
@@ -1994,3 +2038,7 @@ $.extend( $.validator, {
 	}
 
 } );
+
+// Keep the original callbacks even when setDefaults changes them.
+var defaultOnclick = $.validator.defaults.onclick,
+	defaultOnkeyup = $.validator.defaults.onkeyup;
