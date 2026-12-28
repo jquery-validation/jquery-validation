@@ -3181,7 +3181,7 @@ QUnit.test( "Validation triggered on radio and checkbox via click", function( as
 } );
 
 QUnit.test( "destroy()", function( assert ) {
-	assert.expect( 14 );
+	assert.expect( 15 );
 
 	var form = $( "#testForm5" ),
 		validate = form.validate();
@@ -3202,11 +3202,15 @@ QUnit.test( "destroy()", function( assert ) {
 	assert.equal( $( "#x1", form ).hasClass( "validate-equalTo-blur" ), false, "The blur event should be unbound from this element" );
 	assert.equal( $( "#x2", form ).hasClass( "validate-equalTo-blur" ), false, "The blur event should be unbound from this element" );
 
-	assert.equal( $( "#y1", form ).hasClass( "validate-lessThan-blur" ), false, "The blur event should be unbound from this element" );
-	assert.equal( $( "#y2", form ).hasClass( "validate-greaterThan-blur" ), false, "The blur event should be unbound from this element" );
-	assert.equal( $( "#z1", form ).hasClass( "validate-equalTo-blur" ), false, "The blur event should be unbound from this element" );
-	assert.equal( $( "#z2", form ).hasClass( "validate-greaterThan-blur" ), false, "The blur event should be unbound from this element" );
+	assert.equal( $( "#y1", form ).hasClass( "validate-greaterThan-blur" ), false, "The blur event should be unbound from this element" );
+	assert.equal( $( "#y2", form ).hasClass( "validate-lessThan-blur" ), false, "The blur event should be unbound from this element" );
+	assert.equal( $( "#z1", form ).hasClass( "validate-greaterThanEqual-blur" ), false, "The blur event should be unbound from this element" );
+	assert.equal( $( "#z2", form ).hasClass( "validate-lessThanEqual-blur" ), false, "The blur event should be unbound from this element" );
 
+	$( "#y1, #y2, #z1, #z2", form ).each( function() {
+		$( this ).triggerHandler( "blur" );
+	} );
+	assert.strictEqual( form.data( "validator" ), undefined, "Blur should not validate the form again" );
 } );
 
 QUnit.test( "#1618: Errorlist containing more errors than it should", function( assert ) {
