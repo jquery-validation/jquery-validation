@@ -912,6 +912,31 @@ QUnit.test( "extension", function( assert ) {
 	assert.ok( !method( "picture.pdf", "gop,top" ), "Invalid custom accept type, comma separated" );
 } );
 
+QUnit.test( "extension - multiple files", function( assert ) {
+	var form = $( "<form><input name='upload' type='file' multiple></form>" ).appendTo( "#qunit-fixture" ),
+		input = form.find( "input" )[ 0 ],
+		v = form.validate( { rules: { upload: { extension: "png|jpg" } } } );
+
+	function isValid( names ) {
+		var transfer = new window.DataTransfer();
+		$.each( names, function( _, name ) {
+			transfer.items.add( new window.File( [ "data" ], name ) );
+		} );
+		input.files = transfer.files;
+		return v.element( input );
+	}
+
+	assert.ok( isValid( [] ), "No file on an optional input" );
+	assert.ok( isValid( [ "photo.png", "banner.JPG" ] ), "Every file has an allowed extension" );
+	assert.ok( !isValid( [ "photo.png", "script.exe" ] ), "The second file has a disallowed extension" );
+	assert.ok( !isValid( [ "script.exe", "photo.png" ] ), "The first file has a disallowed extension" );
+
+	form.find( "input" ).rules( "add", {
+		normalizer: function( value ) { return value.replace( /jpeg$/, "jpg" ); }
+	} );
+	assert.ok( isValid( [ "photo.jpeg" ] ), "The normalized value has an allowed extension" );
+} );
+
 QUnit.test( "remote", function( assert ) {
 	assert.expect( 7 );
 	var e = $( "#username" ),
