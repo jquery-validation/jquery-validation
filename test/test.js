@@ -2394,6 +2394,151 @@ QUnit.test( "validate on keyup", function( assert ) {
 	errors( 0, "Valid" );
 } );
 
+QUnit.test( "#1872: revalidate a select on change before form submission", function( assert ) {
+	var select = $( "#meal" ),
+		v = $( "#testForm3" ).validate();
+
+	select.val( "1" ).trigger( "change" );
+	assert.strictEqual( select.attr( "aria-invalid" ), undefined, "Leave an untouched field alone" );
+
+	select.trigger( "focusout" );
+	assert.strictEqual( select.attr( "aria-invalid" ), "false", "The selection was valid on blur" );
+
+	select.val( "" ).trigger( "change" );
+	assert.equal( v.numberOfInvalids(), 1, "Clearing the selection makes it invalid" );
+
+	select.val( "2" ).trigger( "change" );
+	assert.equal( v.numberOfInvalids(), 0, "A new selection clears the error without a click or blur" );
+} );
+
+QUnit.test( "#1872: validate a changed select once for mouse and keyboard input", function( assert ) {
+	var calls = 0,
+		select = $( "#selectf7" ),
+		v = $( "#testForm7" ).validate( {
+			showErrors: function() {
+				calls++;
+			}
+		} );
+
+	assert.notOk( v.form() );
+	calls = 0;
+	select.val( [ "0", "1" ] ).trigger( "change" );
+	assert.equal( v.numberOfInvalids(), 0, "The change clears the error" );
+	$( "#optionxa" ).simulate( "click" );
+	assert.equal( calls, 1, "The subsequent click does not revalidate" );
+
+	select.val( [ "0" ] ).trigger( "change" );
+	assert.equal( v.numberOfInvalids(), 1, "One selection is too few" );
+	select.simulate( "keyup", { keyCode: 65 } );
+	assert.equal( calls, 2, "The subsequent keyup does not revalidate" );
+
+	$( "#optionxb" ).val( "a\nb" );
+	select.val( [ "0", "a\nb" ] ).trigger( "change" );
+	$( "#optionxb" ).val( "a\r\nb" );
+	select.simulate( "click" );
+	assert.equal( calls, 4, "A change to the second option counts even if both values serialize alike" );
+} );
+
+QUnit.test( "#1872: respect onclick: false for selects", function( assert ) {
+	var v = $( "#testForm3" ).validate( { onclick: false } );
+
+	v.form();
+	$( "#meal" ).val( "1" ).trigger( "change" );
+	assert.equal( v.numberOfInvalids(), 1, "Change does not revalidate the select" );
+} );
+
+QUnit.test( "#1872: respect a custom onclick for selects", function( assert ) {
+	assert.expect( 2 );
+	var select = $( "#meal" ),
+		v = $( "#testForm3" ).validate( {
+			onclick: function( element, event ) {
+				assert.equal( event.type, "click" );
+			}
+		} );
+
+	v.form();
+	select.val( "1" ).trigger( "change" ).simulate( "click" );
+	assert.equal( v.numberOfInvalids(), 1, "The custom handler decides when to validate" );
+} );
+
+QUnit.test( "#1872: keep click and keyup as fallbacks when no change reaches the form", function( assert ) {
+	var select = $( "#meal" ),
+		v = $( "#testForm3" ).validate();
+
+	v.form();
+	select.val( "1" ).simulate( "click" );
+	assert.equal( v.numberOfInvalids(), 0, "A click can validate a programmatic selection" );
+
+	select.on( "change", function( event ) {
+		event.stopPropagation();
+	} );
+	select.val( "" ).trigger( "change" ).simulate( "keyup", { keyCode: 70 } );
+	assert.equal( v.numberOfInvalids(), 1, "An intercepted change does not disable keyup" );
+} );
+
+QUnit.test( "#1872: only skip a duplicate event for the selection just validated", function( assert ) {
+	var select = $( "#meal" ),
+		v = $( "#testForm3" ).validate();
+
+	v.form();
+	select.val( "1" ).trigger( "change" );
+	select.val( "" ).simulate( "click" );
+	assert.equal( v.numberOfInvalids(), 1, "The selection changed again before the click" );
+
+	select.val( "1" ).trigger( "change" );
+	select.val( "" );
+	v.form();
+	select.val( "1" ).simulate( "click" );
+	assert.equal( v.numberOfInvalids(), 0, "Form validation supersedes the earlier change" );
+} );
+
+QUnit.test( "#1872: respect disabled and custom onkeyup handlers for selects", function( assert ) {
+	var calls = 0,
+		select = $( "#meal" ),
+		v = $( "#testForm3" ).validate( {
+			onkeyup: false,
+			showErrors: function() {
+				calls++;
+			}
+		} );
+
+	v.form();
+	calls = 0;
+	select.val( "1" ).trigger( "change" ).simulate( "keyup", { keyCode: 70 } );
+	assert.equal( calls, 0, "Disabling onkeyup still disables keyboard validation" );
+
+	v.settings.onkeyup = function( element, event ) {
+		$.validator.defaults.onkeyup.call( this, element, event );
+	};
+	select.val( "2" ).trigger( "change" ).simulate( "keyup", { keyCode: 77 } );
+	assert.equal( calls, 1, "A custom onkeyup can delegate to the default handler once" );
+} );
+
+QUnit.test( "#1872: ignore queued select events after the validator is destroyed", function( assert ) {
+	var v, form = $( "#testForm3" ), select = $( "#meal" );
+
+	$.each( [ "change", "mousedown", "keydown" ], function( i, type ) {
+		form.one( type, "select", function() {
+			v.destroy();
+		} );
+		v = form.validate();
+		select.trigger( type );
+		assert.strictEqual( form.data( "validator" ), undefined, type );
+	} );
+
+	form.one( "change", "select", function() {
+		v.destroy();
+		v = form.validate();
+		v.form();
+		select.val( "1" );
+	} );
+	v = form.validate();
+	select.trigger( "change" );
+	assert.equal( v.numberOfInvalids(), 1, "The replacement ignores the queued event" );
+	select.trigger( "change" );
+	assert.equal( v.numberOfInvalids(), 0, "The next change reaches the replacement" );
+} );
+
 QUnit.test( "validate on not keyup, only blur", function( assert ) {
 	function errors( expected, message ) {
 		assert.equal( v.size(), expected, message );
