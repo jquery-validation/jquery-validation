@@ -413,6 +413,22 @@ QUnit.test( "#1760 - step modulo/remainder regression tests", function( assert )
 	}
 } );
 
+QUnit.test( "#2300 - step starts at the minimum", function( assert ) {
+	var v = $( "#form" ).validate(),
+		input = $( "<input type='number' name='stepped' min='17' step='5'>" ).appendTo( "#form" );
+
+	assert.ok( v.element( input.val( "17" ) ), "The minimum is valid" );
+	assert.ok( v.element( input.val( "87" ) ), "A multiple of the step above the minimum" );
+	assert.notOk( v.element( input.val( "85" ) ), "A multiple of the step from zero" );
+
+	input.attr( { min: "-0.05", step: "0.1" } );
+	assert.ok( v.element( input.val( "0.15" ) ), "The minimum has more decimal places than the step" );
+	assert.notOk( v.element( input.val( "0.1" ) ), "The offset also applies to decimal steps" );
+
+	input.removeAttr( "min" );
+	assert.ok( v.element( input.val( "0.1" ) ), "Removing the minimum restores a base of zero" );
+} );
+
 QUnit.test( "#2469 - step in exponential notation", function( assert ) {
 	var v = jQuery( "#form" ).validate(),
 		method = $.validator.methods.step,
