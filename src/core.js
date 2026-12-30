@@ -1860,6 +1860,7 @@ $.extend( $.validator, {
 		// https://jqueryvalidation.org/step-method/
 		step: function( value, element, param ) {
 			var type = $( element ).attr( "type" ),
+				min = Number( $( element ).attr( "min" ) ),
 				errorMessage = "Step attribute on input type " + type + " is not supported.",
 				supportedTypes = [ "text", "number", "range" ],
 				re = new RegExp( "\\b" + type + "\\b" ),
@@ -1893,10 +1894,14 @@ $.extend( $.validator, {
 				throw new Error( errorMessage );
 			}
 
-			decimals = decimalPlaces( param );
+			// The minimum sets the step base and may need more precision than the step.
+			if ( !isFinite( min ) ) {
+				min = 0;
+			}
+			decimals = Math.max( decimalPlaces( param ), decimalPlaces( min ) );
 
 			// Value can't have too many decimals
-			if ( decimalPlaces( value ) > decimals || toInt( value ) % toInt( param ) !== 0 ) {
+			if ( decimalPlaces( value ) > decimals || ( toInt( value ) - toInt( min ) ) % toInt( param ) !== 0 ) {
 				valid = false;
 			}
 
