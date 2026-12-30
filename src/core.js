@@ -117,7 +117,11 @@ $.extend( $.fn, {
 					errorList = errorList.concat( validator.errorList );
 				}
 			} );
-			validator.errorList = errorList;
+
+			// While the invalidHandler runs, element() has already merged the errors
+			if ( !validator.inInvalidHandler ) {
+				validator.errorList = errorList;
+			}
 		}
 		return valid;
 	},
@@ -465,7 +469,12 @@ $.extend( $.validator, {
 			$.extend( this.submitted, this.errorMap );
 			this.invalid = $.extend( {}, this.errorMap );
 			if ( !this.valid() ) {
-				$( this.currentForm ).triggerHandler( "invalid-form", [ this ] );
+				this.inInvalidHandler = true;
+				try {
+					$( this.currentForm ).triggerHandler( "invalid-form", [ this ] );
+				} finally {
+					this.inInvalidHandler = false;
+				}
 			}
 			this.showErrors();
 			return this.valid();
@@ -485,7 +494,8 @@ $.extend( $.validator, {
 				checkElement = this.validationTargetFor( cleanElement ),
 				v = this,
 				result = true,
-				rs, group, key;
+				checked = [ checkElement ],
+				rs, group, key, formResults;
 
 			if ( checkElement === undefined ) {
 
@@ -502,6 +512,15 @@ $.extend( $.validator, {
 					}
 				}
 			} else {
+				if ( this.inInvalidHandler ) {
+					formResults = {
+						errorList: this.errorList,
+						errorMap: this.errorMap,
+						successList: this.successList,
+						currentElements: this.currentElements,
+						toHide: this.toHide
+					};
+				}
 				this.prepareElement( checkElement );
 				this.currentElements = $( checkElement );
 
@@ -516,6 +535,7 @@ $.extend( $.validator, {
 							// Don't want to check fields if a user hasn't gotten to them yet
 							if ( cleanElement && cleanElement.name in v.invalid ) {
 								v.currentElements.pushStack( cleanElement );
+								checked.push( cleanElement );
 								result = v.check( cleanElement ) && result;
 							}
 						}
@@ -547,9 +567,46 @@ $.extend( $.validator, {
 
 				// Add aria-invalid status for screen readers
 				$( element ).attr( "aria-invalid", !rs );
+
+				// An invalidHandler which validates an element, e.g. by moving the
+				// focus, must not discard the results of the rest of the form
+				if ( formResults ) {
+					this.mergeResults( formResults, checked );
+				}
 			}
 
 			return result;
+		},
+
+		// Put the results of the checked elements into those of the whole form
+		mergeResults: function( formResults, checked ) {
+			var v = this,
+				errorList = this.errorList,
+				errorMap = $.extend( {}, formResults.errorMap );
+
+			function isUnchecked( element ) {
+				return $.inArray( element, checked ) === -1;
+			}
+
+			// Keep the order of the form, e.g. for focusInvalid()
+			this.errorList = $.map( formResults.errorList, function( error ) {
+				return isUnchecked( error.element ) ? error : $.grep( errorList, function( other ) {
+					return other.element === error.element;
+				} );
+			} );
+			$.each( errorList, function( index, error ) {
+				if ( $.inArray( error, v.errorList ) === -1 ) {
+					v.errorList.push( error );
+				}
+			} );
+
+			$.each( checked, function( index, element ) {
+				delete errorMap[ v.uniqueName( element ) ];
+			} );
+			this.errorMap = $.extend( errorMap, this.errorMap );
+			this.successList = $.grep( formResults.successList, isUnchecked ).concat( this.successList );
+			this.currentElements = formResults.currentElements;
+			this.toHide = formResults.toHide;
 		},
 
 		// https://jqueryvalidation.org/Validator.showErrors/
