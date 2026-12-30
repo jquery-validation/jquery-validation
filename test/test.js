@@ -1638,6 +1638,195 @@ QUnit.test( "option invalidHandler", function( assert ) {
 	$( "#testForm1clean" ).submit();
 } );
 
+QUnit.test( "invalidHandler moving the focus doesn't make the form valid (#2172)", function( assert ) {
+	assert.expect( 5 );
+	var username = $( "#usernamec" ).val( "asdf" ),
+		v = $( "#testForm1clean" ).validate( {
+			rules: {
+				firstnamec: "required",
+				lastname: "required",
+				username: "required"
+			},
+			invalidHandler: function() {
+
+				// The valid field loses the focus to the first invalid one
+				username.trigger( "focusout" );
+				$( "#firstnamec" ).trigger( "focus" );
+			},
+			submitHandler: function() {
+				assert.ok( false, "Invalid form must not be submitted" );
+			}
+		} );
+
+	$( "#testForm1clean" ).submit();
+	assert.equal( v.valid(), false, "Form stays invalid" );
+	assert.deepEqual( v.invalidElements().get(), $( "#firstnamec, #lastnamec" ).get(), "All invalid fields are reported" );
+	assert.equal( v.numberOfInvalids(), 2 );
+	assert.ok( v.errorsFor( $( "#firstnamec" )[ 0 ] ).is( ":visible" ) );
+	assert.ok( v.errorsFor( $( "#lastnamec" )[ 0 ] ).is( ":visible" ) );
+} );
+
+QUnit.test( "invalidHandler validating the corrected field makes the form valid", function( assert ) {
+	assert.expect( 3 );
+	var v = $( "#testForm1clean" ).validate( {
+			rules: { firstnamec: "required" },
+			invalidHandler: function() {
+				assert.ok( true, "invalidHandler called once" );
+				$( "#firstnamec" ).val( "default" ).valid();
+			}
+		} );
+
+	assert.equal( v.form(), true );
+	assert.equal( v.numberOfInvalids(), 0 );
+} );
+
+QUnit.test( "invalidHandler validating one field keeps the errors of the others", function( assert ) {
+	assert.expect( 4 );
+	var v = $( "#testForm1clean" ).validate( {
+			rules: { firstnamec: "required", lastname: "required", username: "required" },
+			invalidHandler: function( event, validator ) {
+				$( "#firstnamec" ).val( "default" ).valid();
+				$( "#usernamec" ).valid();
+				validator.showErrors( { urlc: "custom" } );
+			}
+		} );
+
+	$( "#usernamec" ).val( "" );
+	assert.equal( v.form(), false );
+	assert.deepEqual( v.errorList.map( function( error ) {
+		return error.element.id;
+	} ), [ "lastnamec", "usernamec", "urlc" ], "Errors keep the order of the form" );
+	assert.deepEqual( v.errorMap, {
+		lastname: "buga",
+		username: "This field is required.",
+		urlc: "custom"
+	} );
+	assert.equal( v.numberOfInvalids(), 2 );
+} );
+
+QUnit.test( "invalidHandler moving the focus keeps errors with an empty message", function( assert ) {
+	assert.expect( 1 );
+	var v = $( "#testForm1clean" ).validate( {
+			rules: { firstnamec: "required", lastname: "required" },
+			messages: { lastname: "" },
+			invalidHandler: function() {
+				$( "#firstnamec" ).val( "default" ).trigger( "focusout" );
+			}
+		} );
+
+	assert.equal( v.form(), false );
+} );
+
+QUnit.test( "invalidHandler hiding an invalid field doesn't make the form valid", function( assert ) {
+	assert.expect( 1 );
+	var v = $( "#testForm1clean" ).validate( {
+			rules: { firstnamec: "required" },
+			invalidHandler: function() {
+				$( "#firstnamec" ).trigger( "focusout" ).hide();
+				$( "#lastnamec" ).trigger( "focusout" );
+			}
+		} );
+
+	assert.equal( v.form(), false );
+} );
+
+QUnit.test( "invalidHandler moving the focus keeps the success labels and hides outdated errors", function( assert ) {
+	assert.expect( 3 );
+	var succeeded = [],
+		v = $( "#testForm1clean" ).validate( {
+			rules: { firstnamec: "required", lastname: "required", username: "required" },
+			success: function( label, element ) {
+				succeeded.push( element.id );
+			},
+			invalidHandler: function() {
+				succeeded = [];
+				$( "#usernamec" ).trigger( "focusout" );
+			}
+		} );
+
+	v.form();
+	$( "#firstnamec, #usernamec" ).val( "valid" );
+	v.form();
+	assert.deepEqual( succeeded.slice( 1 ).sort(), [ "firstnamec", "usernamec" ], "Called once per valid field after the handler" );
+	assert.ok( !$( "#firstnamec" ).hasClass( "error" ) );
+	assert.ok( $( "#lastnamec" ).hasClass( "error" ) );
+} );
+
+QUnit.test( "invalidHandler validating several fields keeps the latest error of each", function( assert ) {
+	assert.expect( 3 );
+	var v = $( "#testForm1clean" ).validate( {
+			rules: { firstnamec: "required", lastname: "required", username: "required" },
+			invalidHandler: function( event, validator ) {
+				validator.showErrors( { lastname: "custom" } );
+				$( "#usernamec" ).val( "" ).valid();
+				$( "#firstnamec" ).val( "default" ).trigger( "focusout" );
+			}
+		} );
+
+	$( "#usernamec" ).val( "asdf" );
+	assert.equal( v.form(), false );
+	assert.deepEqual( v.errorMap, { lastname: "custom", username: "This field is required." } );
+	assert.equal( v.errorsFor( $( "#lastnamec" )[ 0 ] ).text(), "custom" );
+} );
+
+QUnit.test( "invalidHandler correcting a group makes the form valid", function( assert ) {
+	assert.expect( 2 );
+	var v = $( "#testForm1clean" ).validate( {
+			groups: { names: "firstnamec lastname" },
+			rules: { firstnamec: "required", lastname: "required" },
+			invalidHandler: function() {
+				$( "#firstnamec, #lastnamec" ).val( "default" );
+				$( "#firstnamec" ).valid();
+			}
+		} );
+
+	assert.equal( v.form(), true );
+	assert.deepEqual( v.errorMap, {} );
+} );
+
+QUnit.test( "invalidHandler can check the corrected form again", function( assert ) {
+	assert.expect( 1 );
+	var v = $( "#testForm1clean" ).validate( {
+			rules: { firstnamec: "required", lastname: "required" },
+			invalidHandler: function( event, validator ) {
+				$( "#firstnamec, #lastnamec" ).val( "default" );
+				validator.checkForm();
+			}
+		} );
+
+	assert.equal( v.form(), true );
+} );
+
+QUnit.test( "invalidHandler throwing an error doesn't affect later validations", function( assert ) {
+	assert.expect( 3 );
+	var v = $( "#testForm1clean" ).validate( {
+			rules: { firstnamec: "required", lastname: "required" },
+			invalidHandler: function() {
+				throw new Error( "handler" );
+			}
+		} );
+
+	assert.throws( function() {
+		v.form();
+	}, /handler/ );
+	$( "#firstnamec" ).val( "default" );
+	assert.equal( v.element( "#firstnamec" ), true );
+	assert.equal( v.valid(), true, "Results of a single element replace those of the form" );
+} );
+
+QUnit.test( "invalidHandler can add errors with showErrors()", function( assert ) {
+	assert.expect( 2 );
+	var v = $( "#testForm1clean" ).validate( {
+			rules: { firstnamec: "required" },
+			invalidHandler: function( event, validator ) {
+				validator.showErrors( { lastname: "custom" } );
+			}
+		} );
+
+	assert.equal( v.form(), false );
+	assert.equal( v.errorsFor( $( "#lastnamec" )[ 0 ] ).text(), "custom" );
+} );
+
 QUnit.test( "findByName()", function( assert ) {
 	assert.deepEqual(
 		new $.validator( {}, document.getElementById( "form" ) )
